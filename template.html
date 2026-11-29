@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ABC vs Qwen</title>
+<meta name="description" content="AtCoder Beginner Contest の問題を、ローカルで動かした Qwen3.8-27B に解かせた記録。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+JP:wght@400;500;700&family=JetBrains+Mono:wght@400;600;700&display=swap">
+<style>
+/* Layout: 見出し → 総合スコア → コンテスト×問題の表（AtCoder の判定色）→ 選んだ問題の詳細（判定 → コード → 作業の流れ）→ 分かったこと */
+:root {
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --fg: #1a2130;
+  --muted: #5b6577;
+  --line: #dde2ea;
+  --accent: #2c5bd1;
+  --ac: #2b8a49;
+  --ac-bg: #e2f2e7;
+  --ng: #b2521b;
+  --ng-bg: #fae9de;
+  --think-bg: #eff2fb;
+  --code-bg: #f2f4f7;
+  --font-body: "IBM Plex Sans JP", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11141a; --surface: #191d25; --fg: #e4e8ef; --muted: #9aa3b3; --line: #2b313c;
+    --accent: #7ea2ff; --ac: #6fd08f; --ac-bg: #163120; --ng: #f0a06f; --ng-bg: #382315;
+    --think-bg: #1c2131; --code-bg: #14181f; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11141a; --surface: #191d25; --fg: #e4e8ef; --muted: #9aa3b3; --line: #2b313c;
+  --accent: #7ea2ff; --ac: #6fd08f; --ac-bg: #163120; --ng: #f0a06f; --ng-bg: #382315;
+  --think-bg: #1c2131; --code-bg: #14181f; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { word-break: auto-phrase;  margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.75; }
+.wrap { max-width: 980px; margin: 0 auto; padding-block: 32px 72px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 32px; }
+h1 { font-family: var(--font-mono); font-size: clamp(30px, 6vw, 44px); line-height: 1.1; margin: 0; letter-spacing: -.01em; }
+h1 .vs { color: var(--muted); font-weight: 400; font-size: .6em; margin: 0 .25em; vertical-align: .15em; }
+h2 { font-size: 20px; line-height: 1.35; margin: 0; text-wrap: balance; }
+h3 { font-size: 12px; margin: 0; color: var(--muted); letter-spacing: .08em; font-weight: 500; }
+a { color: var(--accent); }
+p { margin: 0; }
+.lead { color: var(--muted); margin-top: 10px; word-break: auto-phrase; text-wrap: pretty; }
+.rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 24px; font-size: 13px; color: var(--muted); margin-top: 16px; word-break: auto-phrase; text-wrap: pretty; }
+.rules b { display: block; color: var(--fg); font-weight: 500; font-size: 13.5px; }
+
+/* スコア */
+.score { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 28px; }
+.score .big { font-family: var(--font-mono); font-size: 40px; font-weight: 700; line-height: 1; }
+.score .big small { font-size: 18px; color: var(--muted); font-weight: 400; }
+.score .sub { font-size: 13.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.score .sub b { color: var(--fg); font-family: var(--font-mono); }
+
+/* 表 */
+.board-wrap { overflow-x: auto; }
+table.board { border-collapse: separate; border-spacing: 6px; min-width: 600px; width: 100%; }
+.board th { font-size: 12px; color: var(--muted); font-weight: 500; text-align: center; }
+.board th small { display: block; font-weight: 400; font-family: var(--font-mono); font-size: 10.5px; }
+.board th.row { text-align: left; font-family: var(--font-mono); font-size: 13px; color: var(--fg); padding-right: 4px; white-space: nowrap; }
+.board th.row small { color: var(--muted); }
+.cell { width: 100%; min-width: 66px; height: 52px; border-radius: 6px; border: 2px solid transparent; font-family: var(--font-mono); font-size: 13px; font-weight: 700; cursor: pointer; display: grid; place-items: center; line-height: 1.2; padding: 0; }
+.cell small { display: block; font-weight: 400; font-size: 10.5px; opacity: .85; }
+.cell.AC { background: var(--ac-bg); color: var(--ac); }
+.cell.NG { background: var(--ng-bg); color: var(--ng); }
+.cell[aria-pressed="true"] { border-color: var(--fg); }
+.cell:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12.5px; color: var(--muted); }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
+
+/* 詳細 */
+.detail { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 24px max(16px, 3vw); display: grid; gap: 22px; min-width: 0; scroll-margin-top: 12px; }
+.dhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 14px; }
+.chip { font-family: var(--font-mono); font-size: 12.5px; font-weight: 700; padding: 2px 10px; border-radius: 999px; }
+.chip.AC { background: var(--ac-bg); color: var(--ac); }
+.chip.NG { background: var(--ng-bg); color: var(--ng); }
+.facts { display: flex; flex-wrap: wrap; gap: 4px 22px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.facts b { color: var(--fg); font-weight: 500; font-family: var(--font-mono); }
+.note { font-size: 13.5px; background: var(--code-bg); border-left: 3px solid var(--line); padding: 8px 12px; border-radius: 0 6px 6px 0; }
+.say { white-space: pre-wrap; overflow-wrap: anywhere; }
+pre { font-variant-ligatures: none; margin: 0; background: var(--code-bg); border-radius: 8px; padding: 12px 14px; overflow-x: auto; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.55; tab-size: 4; }
+.section { display: grid; gap: 10px; min-width: 0; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
+button.small { font: inherit; font-size: 12.5px; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
+button.small:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.flow { display: grid; gap: 10px; min-width: 0; }
+.ev { min-width: 0; }
+.ev.user { background: var(--code-bg); border-radius: 8px; padding: 8px 12px; font-size: 14px; white-space: pre-wrap; }
+.ev .who { font-size: 11.5px; color: var(--muted); letter-spacing: .05em; display: block; white-space: normal; }
+.ev.user .omit { color: var(--muted); font-size: 12.5px; display: block; }
+.ev.auto { font-size: 12.5px; color: var(--muted); }
+.ev.say { padding: 2px 0 2px 12px; border-left: 2px solid var(--accent); }
+details.think { background: var(--think-bg); border-radius: 8px; padding: 6px 12px; }
+details summary { cursor: pointer; font-size: 13px; }
+details.think summary .n { font-family: var(--font-mono); color: var(--muted); }
+details.think .body { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; color: var(--muted); max-height: 60vh; overflow-y: auto; margin-top: 6px; }
+details.tool summary { font-family: var(--font-mono); overflow-wrap: anywhere; font-size: 12.5px; }
+details.tool summary .t { font-weight: 700; }
+details.tool .io { display: grid; gap: 6px; margin-top: 6px; }
+details.tool .lbl { font-size: 11.5px; color: var(--muted); }
+details.tools { border: 1px dashed var(--line); border-radius: 8px; padding: 4px 12px; }
+details.tools > summary { font-size: 12.5px; color: var(--muted); }
+details.tools .inner { display: grid; gap: 6px; margin: 6px 0 4px; }
+.thinkall { font-family: var(--font-body); line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; background: var(--think-bg); border-radius: 8px; padding: 10px 14px; max-height: 60vh; overflow-y: auto; margin: 0; }
+.hint { font-size: 12.5px; color: var(--muted); margin: 0; }
+
+.findings { display: grid; gap: 12px; }
+.findings ul { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; max-width: 72ch; }
+footer { font-size: 12.5px; color: var(--muted); display: grid; gap: 4px; border-top: 1px solid var(--line); padding-top: 16px; }
+</style>
+</head>
+<body>
+
+<div class="wrap" lang="ja">
+  <header>
+    <h1>ABC<span class="vs">vs</span>Qwen</h1>
+    <p class="lead">AtCoder Beginner Contest の問題を、GPU（NVIDIA RTX A4500）1 枚で動かした Qwen3.8-27B に解かせた記録です。<br>問題ごとに、解けたかどうか・考えた過程・書いたコードを見られます。</p>
+    <div class="rules">
+      <span><b>モデル</b>Qwen3.8-27B（4bit 量子化）を llama.cpp で実行。GPU は NVIDIA RTX A4500（20 GB）1 枚</span>
+      <span><b>エージェント</b>OpenCode。ファイルの編集、コンパイル、テストの実行ができる</span>
+      <span><b>条件</b>全問同じ依頼文。人の介入なし。1&nbsp;問 25&nbsp;分まで。1&nbsp;回の応答は 8192&nbsp;トークンまで</span>
+      <span><b>判定</b>コンテスト終了後に、Qwen のコードをそのまま AtCoder に提出した結果</span>
+    </div>
+  </header>
+
+  <section class="section" aria-labelledby="board-h">
+    <h2 id="board-h" class="sr-only" hidden>結果</h2>
+    <div class="score" id="score"></div>
+    <div class="board-wrap"><table class="board" id="board"></table></div>
+    <div class="legend">
+      <span style="--c: var(--ac)">AC：提出して正解（下は実行時間）</span>
+      <span style="--c: var(--ng)">解けず：コードを出せなかった</span>
+    </div>
+  </section>
+
+  <section class="detail" id="detail" aria-live="polite"></section>
+
+  <section class="findings" aria-labelledby="find-h">
+    <h2 id="find-h">分かったこと</h2>
+    <ul id="findings"></ul>
+  </section>
+
+  <footer>
+    <span>問題文はこのページに載せていません。各問題の見出しから AtCoder の問題ページへ移動できます。依頼文に含めた問題文も省略しています。</span>
+    <span>記録は OpenCode の会話ログから取り出しました。ツールの出力のうち長いものは途中で切っています。</span>
+  </footer>
+</div>
+
+<script type="application/json" id="data">__DATA__</script>
+<script>
+const contests = JSON.parse(document.getElementById('data').textContent);
+const all = contests.flatMap(c => c.probs);
+const byKey = Object.fromEntries(all.map(p => [p.key, p]));
+
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else e.setAttribute(k, v);
+  }
+  kids.flat().forEach(k => k != null && e.append(k));
+  return e;
+};
+const fmt = n => n.toLocaleString('ja-JP');
+const label = p => p.v === 'AC' ? 'AC' : '解けず';
+
+// スコア
+const ac = all.filter(p => p.v === 'AC');
+const pts = ac.reduce((a, p) => a + p.points, 0);
+const maxPts = all.reduce((a, p) => a + p.points, 0);
+const score = document.getElementById('score');
+score.append(el('div', { class: 'big' }, `${ac.length}`, el('small', { text: ` / ${all.length} 問 AC` })));
+score.append(el('div', { class: 'sub' }, '得点 ', el('b', { text: `${fmt(pts)}` }), ` / ${fmt(maxPts)} 点（3 回分の合計）`));
+
+// 表
+const board = document.getElementById('board');
+board.append(el('tr', {}, el('th'), ...contests[0].probs.map(p => el('th', {}, p.letter))));
+contests.forEach(c => {
+  const n = c.probs.filter(p => p.v === 'AC').length;
+  const tr = el('tr', {}, el('th', { class: 'row' }, c.id.toUpperCase(), el('small', { text: `${n}/7 AC` })));
+  c.probs.forEach(p => {
+    const btn = el('button', { class: `cell ${p.v}`, 'data-key': p.key, 'aria-pressed': 'false', 'aria-label': `${c.id.toUpperCase()} ${p.letter} ${p.name}：${label(p)}` }, label(p));
+    btn.append(el('small', { text: p.v === 'AC' ? p.time : '' }));
+    btn.addEventListener('click', () => { location.hash = p.key; document.getElementById('detail').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); });
+    tr.append(el('td', {}, btn));
+  });
+  board.append(tr);
+});
+
+function renderEvent(ev) {
+  if (ev.kind === 'user') return el('div', { class: 'ev user' }, el('span', { class: 'who', text: '依頼' }), ev.text,
+    ev.statement_omitted ? el('span', { class: 'omit', text: '（このあとに問題文を貼り付け。ここでは省略）' }) : null);
+  if (ev.kind === 'auto') return el('div', { class: 'ev auto', text: ev.text });
+  if (ev.kind === 'say') return el('div', { class: 'ev say' }, el('span', { class: 'who', text: 'Qwen' }), el('p', { class: 'say', text: ev.text }));
+  if (ev.kind === 'think') {
+    const d = el('details', { class: 'ev think' });
+    const body = el('div', { class: 'body' });
+    d.append(el('summary', {}, '思考 ', el('span', { class: 'n', text: `${fmt(ev.text.length)} 字` })), body);
+    d.addEventListener('toggle', () => { if (d.open && !body.textContent) body.textContent = ev.text; });
+    return d;
+  }
+  if (ev.kind === 'tool') {
+    const d = el('details', { class: 'ev tool' });
+    const head = ev.tool === 'bash' ? (ev.body || '').split('\n')[0].slice(0, 90) : (ev.path || ev.body || '');
+    d.append(el('summary', {}, el('span', { class: 't', text: ev.tool }), ' ', head));
+    const io = el('div', { class: 'io' });
+    if (ev.body) io.append(el('span', { class: 'lbl', text: '入力' }), el('pre', { text: ev.body }));
+    if (ev.out) io.append(el('span', { class: 'lbl', text: '出力' }), el('pre', { text: ev.out }));
+    if (!ev.body && !ev.out) io.append(el('span', { class: 'lbl', text: '（ファイルを読み込み）' }));
+    d.append(io);
+    return d;
+  }
+  return null;
+}
+
+function show(key) {
+  const p = byKey[key] || byKey['abc484_f'];
+  const box = document.getElementById('detail');
+  box.replaceChildren();
+  document.querySelectorAll('.cell').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.key === p.key)));
+
+  const url = `https://atcoder.jp/contests/${p.contest}/tasks/${p.key}`;
+  box.append(el('div', { class: 'dhead' },
+    el('h2', {}, el('a', { href: url, target: '_blank', rel: 'noopener', text: `${p.contest.toUpperCase()} ${p.letter} — ${p.name}` })),
+    el('span', { class: `chip ${p.v}`, text: label(p) })));
+
+  const facts = el('div', { class: 'facts' },
+    el('span', {}, '配点 ', el('b', { text: `${p.points}` })),
+    el('span', {}, 'かかった時間 ', el('b', { text: `${p.minutes} 分` })),
+    el('span', {}, '思考 ', el('b', { text: `${fmt(p.think)} 字` })),
+    el('span', {}, 'ツール操作 ', el('b', { text: `${p.tools} 回` })));
+  if (p.v === 'AC') facts.append(el('span', {}, '実行時間 ', el('b', { text: p.time })), el('span', {}, 'メモリ ', el('b', { text: p.mem })),
+    el('a', { href: p.sub, target: '_blank', rel: 'noopener', text: '提出の詳細' }));
+  box.append(facts);
+  if (p.v === 'NG') box.append(el('p', { class: 'note', text: p.capped
+    ? '最初の応答で考え続けたまま上限（8192 トークン）に達し、コードを書く段階まで進めませんでした。'
+    : 'コードを書き上げられませんでした。' }));
+  if (p.note) box.append(el('p', { class: 'note', text: p.note }));
+
+  const says = p.events.filter(e => e.kind === 'say');
+  if (p.v === 'AC' && says.length) box.append(el('div', { class: 'section' }, el('h3', { text: 'QWEN の最後の説明' }), el('p', { class: 'say', text: says[says.length - 1].text })));
+
+  if (p.code) {
+    const pre = el('pre', { text: p.code });
+    const copy = el('button', { class: 'small', type: 'button', text: 'コードをコピー' });
+    copy.addEventListener('click', () => {
+      navigator.clipboard.writeText(p.code).then(() => { copy.textContent = 'コピーしました'; }, () => {
+        const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+        copy.textContent = '選択しました。⌘C でコピーできます';
+      });
+    });
+    box.append(el('div', { class: 'section' }, el('h3', { text: '提出したコード' }), el('div', { class: 'toolbar' }, copy), pre));
+  }
+
+  const allThink = p.events.filter(e => e.kind === 'think').map(e => e.text).join('\n\n――――\n\n');
+  if (allThink) {
+    const pre = el('pre', { class: 'thinkall', text: allThink });
+    const cp = el('button', { class: 'small', type: 'button', text: '思考をまとめてコピー' });
+    cp.addEventListener('click', () => {
+      navigator.clipboard.writeText(allThink).then(() => { cp.textContent = 'コピーしました'; }, () => {
+        const r = document.createRange(); r.selectNodeContents(pre); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+        cp.textContent = '選択しました。⌘C でコピーできます';
+      });
+    });
+    box.append(el('div', { class: 'section' }, el('h3', { text: '思考の過程' }),
+      el('p', { class: 'hint', text: '思考の部分だけを、順番どおりに 1 つにまとめたものです（区切り線は応答の切れ目）。コピーして翻訳にかけられます。' }),
+      el('div', { class: 'toolbar' }, cp), pre));
+  }
+
+  const flow = el('div', { class: 'flow' });
+  const thinks = () => flow.querySelectorAll('details.think');
+  const openAll = el('button', { class: 'small', type: 'button', text: '思考をすべて開く' });
+  openAll.addEventListener('click', () => {
+    const open = ![...thinks()].every(d => d.open);
+    thinks().forEach(d => { d.open = open; });
+    openAll.textContent = open ? '思考をすべて閉じる' : '思考をすべて開く';
+  });
+  let group = null;
+  p.events.forEach(ev => {
+    if (ev.kind === 'tool') {
+      if (!group) { group = { box: el('details', { class: 'ev tools' }), inner: el('div', { class: 'inner' }), names: [] }; flow.append(group.box); }
+      group.names.push(ev.tool); group.inner.append(renderEvent(ev));
+      const cnt = {}; group.names.forEach(t => { cnt[t] = (cnt[t] || 0) + 1; });
+      group.box.replaceChildren(el('summary', { text: `ツール操作 ${group.names.length} 回（${Object.entries(cnt).map(([t, n]) => `${t} ${n}`).join('・')}）` }), group.inner);
+      return;
+    }
+    group = null;
+    const n = renderEvent(ev); if (n) flow.append(n);
+  });
+  box.append(el('div', { class: 'section' }, el('h3', { text: '作業の流れ' }), el('p', { class: 'hint', text: 'ツール操作はまとめて畳んであります。押すと中身を見られます。' }), el('div', { class: 'toolbar' }, openAll), flow));
+}
+
+// 分かったこと（データから組み立てる）
+(() => {
+  const ng = all.filter(p => p.v === 'NG');
+  const capped = ng.filter(p => p.capped).length;
+  const byLetter = l => all.filter(p => p.letter === l);
+  const rate = l => `${byLetter(l).filter(p => p.v === 'AC').length}/${byLetter(l).length}`;
+  const avg = arr => arr.length ? Math.round(arr.reduce((a, b) => a + b, 0) / arr.length) : 0;
+  const ul = document.getElementById('findings');
+  [
+    `問題ごとの AC は、A が ${rate('A')}、B が ${rate('B')}、C が ${rate('C')}、D が ${rate('D')}、E が ${rate('E')}、F が ${rate('F')}、G が ${rate('G')} でした。`,
+    ac.length === all.length - ng.length
+      ? `コードを提出した ${ac.length} 問は、すべて AC でした。`
+      : `コードを提出した ${all.length - ng.length} 問のうち、AC は ${ac.length} 問でした。`,
+    `解けなかった ${ng.length} 問のうち ${capped} 問は、最初の応答で考え続けたまま上限の 8192 トークンに達し、コードを書く段階まで進めていません。解けた問題の思考は平均 ${fmt(avg(ac.map(p => p.think)))} 字、解けなかった問題は平均 ${fmt(avg(ng.map(p => p.think)))} 字でした。`,
+    '1 回の応答の上限を広げれば結果が変わる可能性があります。今回は文脈長 32768 トークンの範囲で動かせる設定にしています。',
+  ].forEach(t => ul.append(el('li', { text: t })));
+})();
+
+function route() { show(location.hash.slice(1)); }
+addEventListener('hashchange', route);
+route();
+</script>
+
+</body>
+</html>
