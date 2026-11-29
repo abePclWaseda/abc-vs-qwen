@@ -21,6 +21,8 @@
   --ac-bg: #e2f2e7;
   --ng: #b2521b;
   --ng-bg: #fae9de;
+  --wa: #b42335;
+  --wa-bg: #fbe4e7;
   --think-bg: #eff2fb;
   --code-bg: #f2f4f7;
   --font-body: "IBM Plex Sans JP", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
@@ -29,13 +31,13 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #11141a; --surface: #191d25; --fg: #e4e8ef; --muted: #9aa3b3; --line: #2b313c;
-    --accent: #7ea2ff; --ac: #6fd08f; --ac-bg: #163120; --ng: #f0a06f; --ng-bg: #382315;
+    --accent: #7ea2ff; --ac: #6fd08f; --ac-bg: #163120; --ng: #f0a06f; --ng-bg: #382315; --wa: #ff8a95; --wa-bg: #3a1a1f;
     --think-bg: #1c2131; --code-bg: #14181f; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #11141a; --surface: #191d25; --fg: #e4e8ef; --muted: #9aa3b3; --line: #2b313c;
-  --accent: #7ea2ff; --ac: #6fd08f; --ac-bg: #163120; --ng: #f0a06f; --ng-bg: #382315;
+  --accent: #7ea2ff; --ac: #6fd08f; --ac-bg: #163120; --ng: #f0a06f; --ng-bg: #382315; --wa: #ff8a95; --wa-bg: #3a1a1f;
   --think-bg: #1c2131; --code-bg: #14181f; color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -70,6 +72,7 @@ table.board { border-collapse: separate; border-spacing: 6px; min-width: 600px; 
 .cell small { display: block; font-weight: 400; font-size: 10.5px; opacity: .85; }
 .cell.AC { background: var(--ac-bg); color: var(--ac); }
 .cell.NG { background: var(--ng-bg); color: var(--ng); }
+.cell.X { background: var(--wa-bg); color: var(--wa); }
 .cell[aria-pressed="true"] { border-color: var(--fg); }
 .cell:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12.5px; color: var(--muted); }
@@ -81,6 +84,7 @@ table.board { border-collapse: separate; border-spacing: 6px; min-width: 600px; 
 .chip { font-family: var(--font-mono); font-size: 12.5px; font-weight: 700; padding: 2px 10px; border-radius: 999px; }
 .chip.AC { background: var(--ac-bg); color: var(--ac); }
 .chip.NG { background: var(--ng-bg); color: var(--ng); }
+.chip.X { background: var(--wa-bg); color: var(--wa); }
 .facts { display: flex; flex-wrap: wrap; gap: 4px 22px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .facts b { color: var(--fg); font-weight: 500; font-family: var(--font-mono); }
 .note { font-size: 13.5px; background: var(--code-bg); border-left: 3px solid var(--line); padding: 8px 12px; border-radius: 0 6px 6px 0; }
@@ -137,6 +141,7 @@ footer { font-size: 12.5px; color: var(--muted); display: grid; gap: 4px; border
     <div class="board-wrap"><table class="board" id="board"></table></div>
     <div class="legend">
       <span style="--c: var(--ac)">AC：提出して正解（下は実行時間）</span>
+      <span style="--c: var(--wa)">WA・TLE など：提出して不正解</span>
       <span style="--c: var(--ng)">解けず：コードを出せなかった</span>
     </div>
   </section>
@@ -169,7 +174,8 @@ const el = (tag, attrs = {}, ...kids) => {
   return e;
 };
 const fmt = n => n.toLocaleString('ja-JP');
-const label = p => p.v === 'AC' ? 'AC' : '解けず';
+const label = p => p.v === 'NG' ? '解けず' : p.v;
+const cls = p => (p.v === 'AC' || p.v === 'NG') ? p.v : 'X';
 
 // スコア
 const ac = all.filter(p => p.v === 'AC');
@@ -177,16 +183,16 @@ const pts = ac.reduce((a, p) => a + p.points, 0);
 const maxPts = all.reduce((a, p) => a + p.points, 0);
 const score = document.getElementById('score');
 score.append(el('div', { class: 'big' }, `${ac.length}`, el('small', { text: ` / ${all.length} 問 AC` })));
-score.append(el('div', { class: 'sub' }, '得点 ', el('b', { text: `${fmt(pts)}` }), ` / ${fmt(maxPts)} 点（3 回分の合計）`));
+score.append(el('div', { class: 'sub' }, '得点 ', el('b', { text: `${fmt(pts)}` }), ` / ${fmt(maxPts)} 点（${contests.length} 回分の合計）`));
 
 // 表
 const board = document.getElementById('board');
 board.append(el('tr', {}, el('th'), ...contests[0].probs.map(p => el('th', {}, p.letter))));
 contests.forEach(c => {
   const n = c.probs.filter(p => p.v === 'AC').length;
-  const tr = el('tr', {}, el('th', { class: 'row' }, c.id.toUpperCase(), el('small', { text: `${n}/7 AC` })));
+  const tr = el('tr', {}, el('th', { class: 'row' }, c.id.toUpperCase(), el('small', { text: `${n}/${c.probs.length} AC` })));
   c.probs.forEach(p => {
-    const btn = el('button', { class: `cell ${p.v}`, 'data-key': p.key, 'aria-pressed': 'false', 'aria-label': `${c.id.toUpperCase()} ${p.letter} ${p.name}：${label(p)}` }, label(p));
+    const btn = el('button', { class: `cell ${cls(p)}`, 'data-key': p.key, 'aria-pressed': 'false', 'aria-label': `${c.id.toUpperCase()} ${p.letter} ${p.name}：${label(p)}` }, label(p));
     btn.append(el('small', { text: p.v === 'AC' ? p.time : '' }));
     btn.addEventListener('click', () => { location.hash = p.key; document.getElementById('detail').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); });
     tr.append(el('td', {}, btn));
@@ -229,15 +235,16 @@ function show(key) {
   const url = `https://atcoder.jp/contests/${p.contest}/tasks/${p.key}`;
   box.append(el('div', { class: 'dhead' },
     el('h2', {}, el('a', { href: url, target: '_blank', rel: 'noopener', text: `${p.contest.toUpperCase()} ${p.letter} — ${p.name}` })),
-    el('span', { class: `chip ${p.v}`, text: label(p) })));
+    el('span', { class: `chip ${cls(p)}`, text: label(p) })));
 
   const facts = el('div', { class: 'facts' },
     el('span', {}, '配点 ', el('b', { text: `${p.points}` })),
     el('span', {}, 'かかった時間 ', el('b', { text: `${p.minutes} 分` })),
     el('span', {}, '思考 ', el('b', { text: `${fmt(p.think)} 字` })),
     el('span', {}, 'ツール操作 ', el('b', { text: `${p.tools} 回` })));
-  if (p.v === 'AC') facts.append(el('span', {}, '実行時間 ', el('b', { text: p.time })), el('span', {}, 'メモリ ', el('b', { text: p.mem })),
-    el('a', { href: p.sub, target: '_blank', rel: 'noopener', text: '提出の詳細' }));
+  if (p.time) facts.append(el('span', {}, '実行時間 ', el('b', { text: p.time })));
+  if (p.mem) facts.append(el('span', {}, 'メモリ ', el('b', { text: p.mem })));
+  if (p.sub) facts.append(el('a', { href: p.sub, target: '_blank', rel: 'noopener', text: '提出の詳細' }));
   box.append(facts);
   if (p.v === 'NG') box.append(el('p', { class: 'note', text: p.capped
     ? '最初の応答で考え続けたまま上限（8192 トークン）に達し、コードを書く段階まで進めませんでした。'

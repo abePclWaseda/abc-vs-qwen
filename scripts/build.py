@@ -8,6 +8,8 @@ contests = []
 for f in (root / "data").glob("abc*.json"):
     c = json.loads(f.read_text(encoding="utf-8"))
     assert c["id"] == f.stem, f"{f.name}: id が {c['id']}"
+    pending = [p["key"] for p in c["probs"] if p["v"] == "PENDING"]
+    assert not pending, f"{f.name}: 判定がまだ入っていない問題がある {pending}"
     contests.append(c)
 contests.sort(key=lambda c: int(re.sub(r"\D", "", c["id"])))
 
