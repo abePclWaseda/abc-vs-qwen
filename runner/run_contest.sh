@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # g25 で、次の ABC の全問を Qwen3.8-27B（OpenCode 経由）に解かせ、ページ用の記録を作る。
-#   ./run_contest.sh            … out/ にある最後の回の次の回を解く（問題が未公開なら何もしない）
+#   ./run_contest.sh            … out/ にある最後の回の次から、公開済みの回を順に解く（cron 用）
 #   ./run_contest.sh abc485     … 回を指定する
 #   ONLY=a OUT_ROOT=test ./run_contest.sh abc484 … 動作確認用（1 問だけ、test/ に出す）
 # 結果: out/abcNNN/abcNNN.json（判定は未記入。v は NG か PENDING）と、各問のコード
@@ -14,12 +14,18 @@ UV="$HOME/.local/bin/uv"
 LIMIT_SEC=1500
 cd "$RUNNER"
 
-if [ $# -ge 1 ]; then
-  c=$1
-else
-  last=$(ls -d out/abc* 2>/dev/null | sed 's/.*abc//' | sort -n | tail -1)
-  c=abc$(( ${last:-484} + 1 ))
+if [ $# -eq 0 ]; then
+  # 定期実行: 二重に動かさない。公開済みで未処理の回がなくなるまで順に解く
+  exec 9> "$RUNNER/.lock"
+  flock -n 9 || { echo "別の実行が動いている"; exit 0; }
+  while :; do
+    last=$(ls -d out/abc* 2>/dev/null | sed 's/.*abc//' | sort -n | tail -1)
+    c=abc$(( ${last:-484} + 1 ))
+    "$0" "$c" || break
+  done
+  exit 0
 fi
+c=$1
 OUT="$RUNNER/${OUT_ROOT:-out}/$c"
 LOG="$RUNNER/logs/$c.log"
 mkdir -p logs
@@ -35,7 +41,7 @@ fi
 ST="$RUNNER/statements/$c"
 "$UV" run -q --no-project --with beautifulsoup4 --with markdownify fetch_statements.py "$c" "$ST"
 rc=$?
-if [ $rc -eq 2 ]; then echo "$c はまだ公開されていない。終了"; exit 0; fi
+if [ $rc -eq 2 ]; then echo "$c はまだ公開されていない。終了"; exit 2; fi
 if [ $rc -ne 0 ]; then echo "問題文の取得に失敗（$rc）"; exit 1; fi
 mkdir -p "$OUT"
 

@@ -17,7 +17,7 @@ AtCoder Beginner Contest の問題を Qwen3.8-27B（OpenCode 経由）に解か�
 
 ## 毎週の流れ
 
-1. **g25 が自動で解く**（cron で毎週日曜 4:00）。前の晩の ABC の問題文を取ってきて、1 問ずつ別のフォルダで Qwen に解かせる。
+1. **g25 が自動で解く**（cron で毎週日曜 4:00）。まだ解いていない公開済みの ABC を順に、1 問ずつ別のフォルダで Qwen に解かせる。
    1 問 25 分まで、作業フォルダの外と Web は参照禁止。7 問で最大 3 時間ほど。ログは `~/abc-vs-qwen-runner/logs/abcNNN.log`。
 2. **人が提出する**。`~/abc-vs-qwen-runner/out/abcNNN/abcNNN_x.cpp` を AtCoder にそのまま提出する（コードを出せなかった問題は提出しない）。
 3. **判定を書き込んで push する**。
